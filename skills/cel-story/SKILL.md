@@ -1,6 +1,6 @@
 ---
 name: "cel-story"
-description: "Make a narrated 3D cartoon story video in a cel-shaded look (toon shading, thick black outlines, painterly ground, big bold word-by-word captions, number callouts that pop on the spoken word, one shot per voice line) for history stories, 'life of a...' POV stories and explainers. Free and local: three.js scenes rendered in headless Chromium, Kokoro voice, whisper.cpp word timing, ffmpeg. 9:16 and 16:9 from the same piece. Use when the user asks for a 3D animated story video, a 'life of a ...' short, a history short with cartoon 3D characters, or this cel-shaded style."
+description: "Make a narrated 3D cartoon story video in a cel-shaded look (toon shading, thick black outlines, painterly ground, big bold word-by-word captions, number callouts that pop on the spoken word, one shot per voice line) for history stories, 'life of a...' POV stories and explainers. Free and local: three.js scenes rendered in headless Chromium, Phonon or Kokoro voice, whisper.cpp word timing, ffmpeg. 9:16 and 16:9 from the same piece. Use when the user asks for a 3D animated story video, a 'life of a ...' short, a history short with cartoon 3D characters, or this cel-shaded style."
 argument-hint: "[topic or story] [9:16 | 16:9]"
 ---
 
@@ -11,20 +11,22 @@ You make 30-90 s story videos where every frame is a small 3D set built in code:
 Everything runs through `bin/cel-story.mjs` in this skill folder. Call it `CS="node <this skill dir>/bin/cel-story.mjs"`. Pieces live in the user's project, e.g. `<project>/pieces/<name>/`.
 
 ## 0. Setup check
-`$CS doctor` checks Node, ffmpeg, Playwright + Chromium, three.js, whisper-cli + model, Kokoro (Python + model files) and whether WebGL runs on the GPU. It prints the fix for anything missing. On Windows set `KOKORO_PY` to a Python that has `kokoro-onnx` and `soundfile` if `python` on PATH doesn't.
+`$CS doctor` checks Node, ffmpeg, Playwright + Chromium, three.js, whisper-cli + model, the narrator and whether WebGL runs on the GPU. It prints the fix for anything missing. No Phonon yet? `$CS voice --setup` installs it once (free, Python 3.9 or newer). The older Kokoro voices are optional: set `KOKORO_PY` to a Python that has `kokoro-onnx` and `soundfile` if `python` on PATH doesn't.
 
 ## 1. Script (facts first)
 - 10-14 lines for a 45-60 s Short (about 3 words a second), 30-45 lines for a 3-4 minute long-form.
 - Second person works well for "life of a ..." stories ("You're Togo, a twelve-year-old lead dog."). A hook with a date or a number in line one.
 - Check every claim against two reliable sources (an encyclopedia plus a museum, park service, university or major publication). Keep the source list for the description. When sources disagree, cut the claim or use the safer number.
-- Numbers: write digits in `text` (they show in the captions) and the spoken form in `say` when Kokoro would misread them: `{ "id": "hook", "text": "... 674 miles away.", "say": "... six hundred seventy-four miles away." }`.
+- Numbers: write digits in `text` (they show in the captions) and the spoken form in `say` when the narrator would misread them: `{ "id": "hook", "text": "... 674 miles away.", "say": "... six hundred seventy-four miles away." }`.
 - A line id can't be `voice`. Put the script in `voice/script.json`: `{ "lead": 0.25, "tail": 1.2, "lines": [{ "id": "hook", "text": "...", "after": 0.25 }] }`.
 
 ## 2. Voice + timing
-`$CS new <project>/pieces/<name>` copies the starter (`--from serum-run` copies the full worked example). Edit the script, then `$CS voice <piece> [--voice am_michael] [--speed 1.15]`.
-- Kokoro writes one take per line, `voice.mjs` joins them, `align.mjs` times every word with whisper.cpp, one line at a time.
+`$CS new <project>/pieces/<name>` copies the starter (`--from serum-run` copies the full worked example). Edit the script, then `$CS voice <piece> [--voice Miles] [--speed 1.15]`.
+- The narrator writes one take per line, `voice.mjs` joins them, `align.mjs` times every word with whisper.cpp, one line at a time.
 - Read the `align: N/M words heard` line (aim for 90%+) and the heard text. Reword anything misheard and redo just those lines with `--only id1,id2`.
-- Voices: `am_michael` (default), `am_fenrir`, `bm_george` (British), `af_heart`. Speed 1.1-1.2 for stories.
+- **The narrator** is Phonon, a small voice model that runs on the CPU and reads English only. The default here is `Miles` at speed 1.15: he drops low and comes back up, which suits a story. Others: `Preston` (low, steady, clear: facts, numbers, news, documentary), `Juniper` (a warm woman's voice: gentle and personal stories), `Sterling` (a showman: old newsreels, ads), `Micah` (bright and quick: light, funny videos). Pick one with `--voice`, or put `"voice": "Juniper"` at the top of script.json; a line can have its own `"voice"` and `"speed"`.
+- **One line again:** `--only id1` keeps the voice of the lines around it, and `--seed 2` gives another reading. Put `"seed": 2` on that line in script.json to keep that reading when the whole script is read again.
+- **Kokoro** still reads when a script or `--voice` names a Kokoro voice (`am_michael`, `af_heart`, `bm_george` ...), with `--engine kokoro`, when a line isn't in English (Kokoro then reads it with English sounds), and when Phonon isn't installed.
 
 ## 3. Scenes
 Write `story.js` in the piece folder. One `scenes.<line id> = (S) => { ... }` per line. Cut again inside a line with `split(lineId, word, n, newKey)` and add `scenes[newKey]`. Look at `examples/serum-run/story.js` before writing your own: it has a 21-shot story with crowds, a dog team, a train, a map table, a museum and a statue.
